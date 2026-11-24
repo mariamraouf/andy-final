@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useForm, ValidationError } from "@formspree/react";
 import { SEO } from "@/components/SEO";
 import { Link, useLocation } from "react-router-dom";
 import {
   Leaf, Droplets, Car, Wrench, Home as HomeIcon,
   MapPin, Phone, Mail, CheckCircle2, Loader2, ArrowRight, ShieldCheck,
 } from "lucide-react";
-import { FORM_ID } from "@/utils/forms";
+import { QUOTE_ENDPOINT, SUBSCRIBE_ENDPOINT } from "@/utils/forms";
+import { useFormPost } from "@/utils/useFormPost";
 import {
   trackLeadGeneration, trackPhoneClick, trackEmailClick, trackNewsletterSignup,
 } from "@/utils/analytics";
@@ -64,14 +64,16 @@ const HOW = [
 ];
 
 export const PersonalServices: React.FC = () => {
-  const [state, handleSubmit] = useForm(FORM_ID);
+  const [state, submitQuote] = useFormPost(QUOTE_ENDPOINT);
   const [service, setService] = useState("Not sure — need advice");
   const [budget, setBudget] = useState(BUDGETS[0]);
   const [botField, setBotField] = useState("");
   const counted = useRef(false);
 
-  // The mailing list is a second, independent submission to the same endpoint.
-  const [news, handleNews] = useForm(FORM_ID);
+  // The mailing list goes to its own endpoint, which adds the address to the
+  // Resend audience rather than emailing anybody. That is what gives the
+  // newsletter a one-click unsubscribe we do not have to operate ourselves.
+  const [news, submitNewsletter] = useFormPost(SUBSCRIBE_ENDPOINT);
   const [newsBot, setNewsBot] = useState("");
   const newsCounted = useRef(false);
   const location = useLocation();
@@ -129,7 +131,7 @@ export const PersonalServices: React.FC = () => {
       e.preventDefault(); // honeypot: only a bot fills this
       return;
     }
-    handleSubmit(e);
+    submitQuote(e);
   };
 
   const submitNews = (e: React.FormEvent<HTMLFormElement>) => {
@@ -137,7 +139,7 @@ export const PersonalServices: React.FC = () => {
       e.preventDefault();
       return;
     }
-    handleNews(e);
+    submitNewsletter(e);
   };
 
   const field =
@@ -365,7 +367,6 @@ export const PersonalServices: React.FC = () => {
                       placeholder="32073"
                       className={field}
                     />
-                    <ValidationError prefix="ZIP" field="zip" errors={state.errors} className={errorClass} />
                   </div>
                   <div>
                     <label htmlFor="hs-phone" className="block text-sm font-semibold text-[#0B1B3D] mb-1.5">
@@ -380,7 +381,6 @@ export const PersonalServices: React.FC = () => {
                       placeholder="(904) 555-0123"
                       className={field}
                     />
-                    <ValidationError prefix="Phone" field="phone" errors={state.errors} className={errorClass} />
                   </div>
                 </div>
 
@@ -390,14 +390,12 @@ export const PersonalServices: React.FC = () => {
                       Your name
                     </label>
                     <input id="hs-name" name="ownerName" required autoComplete="name" className={field} />
-                    <ValidationError prefix="Name" field="ownerName" errors={state.errors} className={errorClass} />
                   </div>
                   <div>
                     <label htmlFor="hs-email" className="block text-sm font-semibold text-[#0B1B3D] mb-1.5">
                       Email
                     </label>
                     <input id="hs-email" name="email" type="email" required autoComplete="email" className={field} />
-                    <ValidationError prefix="Email" field="email" errors={state.errors} className={errorClass} />
                   </div>
                 </div>
 
@@ -424,13 +422,18 @@ export const PersonalServices: React.FC = () => {
                   tabIndex={-1}
                   autoComplete="off"
                   aria-hidden="true"
+                  name="_gotcha"
                   value={botField}
                   onChange={(e) => setBotField(e.target.value)}
                   className="hidden"
                 />
 
-                {/* Anything the server rejected that was not tied to a single field */}
-                <ValidationError errors={state.errors} className={errorClass} />
+                {/* Whatever the endpoint rejected, said once, in one place */}
+                {state.error && (
+                  <p role="alert" className={errorClass}>
+                    {state.error}
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -489,6 +492,7 @@ export const PersonalServices: React.FC = () => {
                 tabIndex={-1}
                 autoComplete="off"
                 aria-hidden="true"
+                name="_gotcha"
                 value={newsBot}
                 onChange={(e) => setNewsBot(e.target.value)}
                 className="hidden"
@@ -516,10 +520,14 @@ export const PersonalServices: React.FC = () => {
           )}
 
           <p className="mt-4 text-[12px] text-slate-400">
-            Unsubscribe any time — reply to any email and we take you straight off the list.
+            Unsubscribe any time — every email carries a one-click unsubscribe link.
           </p>
 
-          <ValidationError errors={news.errors} className="mt-2 block text-[12px] font-semibold text-red-300" />
+          {news.error && (
+            <p role="alert" className="mt-2 text-[12px] font-semibold text-red-300">
+              {news.error}
+            </p>
+          )}
         </div>
       </section>
 
