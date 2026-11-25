@@ -1,47 +1,78 @@
 # Email setup — the three things only you can do
 
-The code is committed (`a0486de`). It is **not deployed and not live**. Once
-deployed it works whether or not the steps below are done: the quote form keeps
-submitting through Formspree exactly as it does today, and the only thing
-missing is the customer's confirmation email. Nothing breaks while this is
-half-finished.
+The code is committed and deployed. It works right now whether or not the steps
+below are done: the quote form keeps submitting through Formspree exactly as it
+did before, and the only thing missing is the customer's confirmation email.
+Nothing breaks while this is half-finished.
 
-The order matters: DNS can take up to 72 hours to verify, so start it first.
+Start with the DNS. It can take up to 72 hours to verify and everything else
+waits on it.
+
+---
+
+## Before you start: what the lookup found
+
+`thecruzian.com` DNS is hosted at **GoDaddy** (nameservers `ns65` and
+`ns66.domaincontrol.com`). Not Vercel — Vercel's own panel says
+*Registrar: Third Party, Nameservers: Third Party*, and Vercel DNS is switched
+off. So every record below is added in GoDaddy.
+
+More importantly, Cruzian's real email already lives on that domain:
+
+```
+MX   mx1/2/3-usg2.ppe-hosted.com          Proofpoint
+TXT  v=spf1 include:_spf-usg2.ppe-hosted.com include:secureserver.net ~all
+TXT  NETORGFT21021047.onmicrosoft.com     Microsoft 365
+```
+
+**That SPF record is what lets hello@thecruzian.com reach people. Do not edit
+it, replace it, or add a second `v=spf1` record to the root.** A domain is
+allowed exactly one SPF record, and breaking it would stop real mail from
+arriving — a far worse outcome than the problem we are solving.
+
+This is the whole reason the sending domain is a **subdomain**. On
+`send.thecruzian.com`, Resend gets its own MX and its own SPF, and never comes
+near the records the business runs on.
 
 ---
 
 ## 1. Create the Resend account
 
 Free plan: 3,000 emails a month, 100 a day, up to 1,000 newsletter contacts.
-At one enquiry a month that is not close to any limit, and $0.
+At current volumes that is nowhere near any limit, and it costs nothing.
 
 Use **hello@thecruzian.com** as the account email, not a personal address, so
-Andy and anyone after you can get in.
+Andy and whoever comes next can get in.
 
 ---
 
-## 2. Add the domain and copy its DNS records
+## 2. Add the domain, then add three records at GoDaddy
 
-In Resend: **Domains → Add Domain**, and enter **`send.thecruzian.com`**, not
-`thecruzian.com`.
+In Resend: **Domains → Add Domain**, and enter **`send.thecruzian.com`** —
+the subdomain, for the reason above.
 
-The subdomain is deliberate. It keeps the reputation of marketing email separate
-from the mailbox the business actually runs on, so a bad newsletter send can
-never affect whether a normal email from hello@ reaches an inbox.
+Resend then shows you three records. **Copy the values from that screen.** They
+are specific to this account, so do not type them from anywhere else, including
+from me.
 
-Resend then shows you **three records**. Copy the values from that screen — do
-not type them from anywhere else, including from me. They are specific to this
-account.
+In GoDaddy: **My Products → thecruzian.com → DNS → Add New Record.**
 
-| Type | Name | Notes |
-|---|---|---|
-| MX | `send` | priority 10 |
-| TXT | `send` | the SPF record, begins `v=spf1` |
-| TXT | `resend._domainkey` | the DKIM key, begins `p=` |
+| Type | Name | Value | Priority |
+|---|---|---|---|
+| MX | `send` | the MX host Resend shows | 10 |
+| TXT | `send` | the SPF value, begins `v=spf1` | — |
+| TXT | `resend._domainkey.send` | the DKIM key, begins `p=` | — |
 
-**If the DNS is on Cloudflare:** set the DKIM record's proxy status to **DNS
-only** (grey cloud, not orange). Proxied, it will never verify. Cloudflare also
-offers a one-click option from Resend's domain page that adds all three for you.
+**The one thing that goes wrong here.** GoDaddy's *Name* field is relative to
+`thecruzian.com`, but Resend displays full hostnames. So take the name Resend
+shows you, delete `.thecruzian.com` from the end, and type what is left. For
+example `resend._domainkey.send.thecruzian.com` is entered as
+`resend._domainkey.send`. If you paste the full hostname, GoDaddy will
+silently create `resend._domainkey.send.thecruzian.com.thecruzian.com` and the
+domain will never verify.
+
+Leave TTL at whatever GoDaddy defaults to. There is no proxy setting to worry
+about — that is a Cloudflare thing and you are not on Cloudflare.
 
 DMARC is optional and not needed for this.
 
@@ -49,22 +80,24 @@ DMARC is optional and not needed for this.
 
 ## 3. Put two values into Vercel
 
-**Project → Settings → Environment Variables**, for Production and Preview:
+Project **andy-final** → **Settings → Environment Variables**, for Production
+and Preview:
 
 | Name | Value |
 |---|---|
-| `RESEND_API_KEY` | create it in Resend under **API Keys**, sending permission only |
-| `RESEND_AUDIENCE_ID` | create an audience called *Cruzian Community*, then copy its ID |
+| `RESEND_API_KEY` | create under **API Keys** in Resend, sending permission only |
+| `RESEND_AUDIENCE_ID` | create an audience called *Cruzian Community*, copy its ID |
 
-**Do not send me the API key, and do not paste it into this chat.** It can send
-email as Cruzian. If it ever appears anywhere other than Resend and Vercel,
-delete it in Resend and make a new one.
+**Do not send the API key to anyone, and do not paste it into a chat.** It can
+send email as Cruzian to anybody. If it ever appears outside Resend and Vercel,
+delete it in Resend and issue a new one. It should travel from one browser tab
+to the other and nowhere else.
 
 Three more are optional and already have working defaults:
 `MAIL_FROM` (`Cruzian <hello@send.thecruzian.com>`), `LEAD_INBOX`
 (`hello@thecruzian.com`), `FORMSPREE_FORM_ID` (`xrpzrqkg`).
 
-Then redeploy, because environment variables are read at build time.
+Then redeploy — environment variables are read at build time.
 
 ---
 
@@ -79,29 +112,29 @@ unsubscribe footer, and it is handled.
 
 The signup section on the Personal Services page now tells visitors that
 **every email carries a one-click unsubscribe link.** If the newsletter is ever
-sent some other way — Buffer, a mail merge, hello@ directly — that sentence
-becomes untrue and the list is no longer compliant. Send it from Resend.
+sent another way — Buffer, a mail merge, hello@ directly — that sentence
+becomes untrue and the list stops being compliant. Send it from Resend.
 
 ---
 
-## What this does and does not fix
+## What this fixes, and what it does not
 
-Fixed, once deployed and configured:
+Fixed, once the above is done:
 
 - **Andy's item 6** — the customer gets a confirmation of their request.
 - **Andy's item 4** — the newsletter has a genuine unsubscribe.
 
-Not changed:
+Unchanged on purpose:
 
 - The three business-marketing forms (`/start`, the contact form, the service
   modal) still go to Formspree only. They have no confirmation to send, so
   there was nothing to gain by moving them before this is proven live.
 - Every Personal Services submission is still mirrored to Formspree. That stays
-  until a real enquiry has come through the new path. Run both, then cut over.
+  until a real enquiry has come through the new path.
 
-## Verifying it after deploy
+## Verifying it afterwards
 
-Submit the live form with your own email and check three things: the lead lands
-in hello@, the confirmation lands in your inbox, and Formspree still shows the
-same submission. If the confirmation is the only one missing, the Resend side is
-misconfigured and no lead has been lost.
+Submit the live form with your own email and check three things: the lead
+arrives at hello@, the confirmation arrives in your inbox, and Formspree still
+shows the same submission. If only the confirmation is missing, the Resend side
+is misconfigured and no lead has been lost.
