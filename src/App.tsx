@@ -9,6 +9,7 @@ import { Navbar } from "@/components/Navbar";
 import { TopBar } from "@/components/TopBar";
 import { Footer } from "@/components/Footer";
 import { AuditBookingModal } from "@/components/AuditBookingModal";
+import { SeasonalDecorations } from "@/components/SeasonalDecorations";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { usePageTracking } from "@/hooks/usePageTracking";
@@ -53,6 +54,8 @@ const AppContent = () => {
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
       <ScrollToTop />
+      {/* Seasonal greeting sits above everything, and only inside its window */}
+      <SeasonalDecorations />
       {/* Contact bar + header */}
       <TopBar />
       <OfferPopup />
