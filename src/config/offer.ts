@@ -30,8 +30,13 @@ export const OFFER = {
   /** The one switch that takes the offer off the site. */
   enabled: true,
 
-  /** The campaign name, on the popup and the band. */
-  badge: "Black Friday",
+  /**
+   * The campaign name, on the popup and the band.
+   *
+   * The prices and terms below are unchanged; this is the wording only, which
+   * is the whole reason it lives here rather than inside a component.
+   */
+  badge: "End-of-Year Deal",
   closes: "December 31, 2026",
   tagline: "You run your business. We handle the marketing.",
   /** The id the popup scrolls to. */
